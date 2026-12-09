@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Building2, LogOut, Save, Shield, User, X } from 'lucide-react';
+import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { useAuth } from '../contexts/AuthContext';
 import { useBusiness } from '../contexts/BusinessContext';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { ROLE_LABELS } from '../types/kitech';
 
 interface ProfileModalProps {
@@ -10,21 +12,42 @@ interface ProfileModalProps {
 
 export function ProfileModal({ onClose }: ProfileModalProps) {
   const { user, profile, updateUserProfile, logout } = useAuth();
-  const { business, businesses, role, switchBusiness } = useBusiness();
+  const { business, businesses, member, role, switchBusiness } = useBusiness();
 
   const [fullName, setFullName] = useState(profile?.fullName || user?.displayName || '');
   const [phone, setPhone] = useState(profile?.phone || '');
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
 
+  useEffect(() => {
+    if (profile) {
+      setFullName(profile.fullName || user?.displayName || '');
+      setPhone(profile.phone || '');
+    }
+  }, [profile?.fullName, profile?.phone, user?.displayName]);
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fullName.trim()) return;
+    const cleanName = fullName.trim().slice(0, 120);
+    if (!cleanName) return;
+    const cleanPhone = phone.trim().slice(0, 40);
     setSaving(true);
     setSavedMsg('');
     try {
-      await updateUserProfile({ fullName, phone });
-      setSavedMsg('Profile updated.');
+      await updateUserProfile({ fullName: cleanName, phone: cleanPhone });
+      if (business && member && user) {
+        const memberPath = `businesses/${business.businessId}/members/${user.uid}`;
+        try {
+          await updateDoc(doc(db, `businesses/${business.businessId}/members`, user.uid), {
+            fullName: cleanName,
+            phone: cleanPhone,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, memberPath);
+        }
+      }
+      setSavedMsg('Profile saved to Cloud Firestore.');
     } finally {
       setSaving(false);
     }

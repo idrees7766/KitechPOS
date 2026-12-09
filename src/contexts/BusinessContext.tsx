@@ -73,7 +73,7 @@ interface BusinessContextValue {
 const BusinessContext = createContext<BusinessContextValue | null>(null);
 
 export function BusinessProvider({ children }: { children: React.ReactNode }) {
-  const { user, profile } = useAuth();
+  const { user, profile, needsEmailVerification } = useAuth();
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [activeBusinessId, setActiveBusinessId] = useState<string>('');
   const [business, setBusiness] = useState<Business | null>(null);
@@ -95,7 +95,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
 
   // Discover businesses owned by user or joined via defaultBusinessId / pending invites
   useEffect(() => {
-    if (!user || !user.emailVerified) {
+    if (!user || needsEmailVerification) {
       setBusinesses([]);
       setActiveBusinessId('');
       setBusiness(null);
@@ -166,11 +166,11 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [user?.uid, user?.emailVerified, profile?.defaultBusinessId]);
+  }, [user?.uid, needsEmailVerification, profile?.defaultBusinessId]);
 
   // Subscribe to active business, current member role, and business subcollections
   useEffect(() => {
-    if (!user || !user.emailVerified || !activeBusinessId) {
+    if (!user || needsEmailVerification || !activeBusinessId) {
       setBusiness(null);
       setMember(null);
       setRawProducts([]);
@@ -243,7 +243,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
     return () => {
       unsubs.forEach((u) => u());
     };
-  }, [user?.uid, user?.emailVerified, activeBusinessId]);
+  }, [user?.uid, needsEmailVerification, activeBusinessId]);
 
   const role: UserRole = useMemo(() => {
     const emailLower = (user?.email || '').toLowerCase();
@@ -257,7 +257,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
 
   // Conditionally attach manager-only listeners (expenses, staffInvites) once role is resolved
   useEffect(() => {
-    if (!user || !user.emailVerified || !activeBusinessId) return;
+    if (!user || needsEmailVerification || !activeBusinessId) return;
     if (!permissions.canManageExpenses && !permissions.canManageStaff) {
       setRawExpenses([]);
       setStaffInvites([]);
@@ -286,7 +286,7 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
       );
     }
     return () => unsubs.forEach((u) => u());
-  }, [user?.uid, user?.emailVerified, activeBusinessId, permissions.canManageExpenses, permissions.canManageStaff]);
+  }, [user?.uid, needsEmailVerification, activeBusinessId, permissions.canManageExpenses, permissions.canManageStaff]);
 
   const filterByMode = <T extends { isSample: boolean }>(list: T[]): T[] =>
     dataMode === 'live' ? list.filter((i) => !i.isSample) : list;
