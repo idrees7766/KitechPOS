@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import {
   ArrowRight,
+  Check,
   CheckCircle2,
+  Copy,
   KeyRound,
   Lock,
   Mail,
@@ -10,6 +12,7 @@ import {
   ShieldCheck,
   User,
 } from 'lucide-react';
+import firebaseConfig from '../../firebase-applet-config.json';
 import { useAuth } from '../contexts/AuthContext';
 import { KitechLogo } from './KitechLogo';
 
@@ -36,13 +39,21 @@ export function AuthViews() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [unauthorizedHost, setUnauthorizedHost] = useState('');
+  const [copiedHost, setCopiedHost] = useState(false);
   const [info, setInfo] = useState('');
 
   const formatAuthError = (err: unknown): string => {
     const code = (err as any)?.code || '';
     const msg = err instanceof Error ? err.message : String(err);
+    if (code === 'auth/unauthorized-domain') {
+      const host = typeof window !== 'undefined' ? window.location.hostname : '';
+      setUnauthorizedHost(host);
+      return `This app domain (${host || 'current domain'}) is not authorized for Google Sign-In in Firebase project "${firebaseConfig.projectId}".`;
+    }
+    setUnauthorizedHost('');
     if (code === 'auth/operation-not-allowed') {
-      return 'Email/Password sign-in is not enabled yet in your Firebase project. Use "Continue with Google" below for instant access, or enable Email/Password under Firebase Console → Authentication → Sign-in method.';
+      return 'Email/Password sign-in is not enabled yet in your Firebase project. Enable Email/Password under Firebase Console → Authentication → Sign-in method, or use "Continue with Google".';
     }
     if (code === 'auth/invalid-credential' || code === 'auth/wrong-password') {
       return 'Incorrect email or password. Please check your credentials and try again.';
@@ -59,11 +70,15 @@ export function AuthViews() {
     if (code === 'auth/popup-closed-by-user') {
       return 'Google sign-in window was closed before completing.';
     }
+    if (code === 'auth/popup-blocked') {
+      return 'Pop-up was blocked by your browser. Please allow pop-ups for this site and try again.';
+    }
     return msg;
   };
 
   const handleGoogle = async () => {
     setError('');
+    setUnauthorizedHost('');
     setInfo('');
     setBusy(true);
     try {
@@ -276,6 +291,7 @@ export function AuthViews() {
               onClick={() => {
                 setMode('login');
                 setError('');
+                setUnauthorizedHost('');
                 setInfo('');
               }}
               className={`py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
@@ -289,6 +305,7 @@ export function AuthViews() {
               onClick={() => {
                 setMode('signup');
                 setError('');
+                setUnauthorizedHost('');
                 setInfo('');
               }}
               className={`py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
@@ -302,6 +319,7 @@ export function AuthViews() {
               onClick={() => {
                 setMode('forgot');
                 setError('');
+                setUnauthorizedHost('');
                 setInfo('');
               }}
               className={`py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
@@ -313,8 +331,36 @@ export function AuthViews() {
           </div>
 
           {error && (
-            <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 leading-relaxed">
-              {error}
+            <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 leading-relaxed space-y-2">
+              <p>{error}</p>
+              {unauthorizedHost && (
+                <div className="pt-2 border-t border-red-200/80 space-y-2 text-slate-700">
+                  <p className="font-medium text-slate-900">
+                    Add this domain in Firebase Console → Authentication → Settings → Authorized domains:
+                  </p>
+                  <div className="flex items-center gap-2 bg-white border border-red-200 rounded-md px-2.5 py-1.5">
+                    <code className="flex-1 text-[11px] font-mono text-slate-800 truncate">
+                      {unauthorizedHost}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(unauthorizedHost);
+                          setCopiedHost(true);
+                          setTimeout(() => setCopiedHost(false), 2000);
+                        } catch {
+                          // ignore clipboard permission errors
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-slate-900 text-white rounded hover:bg-slate-800 cursor-pointer shrink-0"
+                    >
+                      {copiedHost ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                      {copiedHost ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
           {info && (
