@@ -1,0 +1,6 @@
+{
+  "name": "KitechPOS",
+  "description": "Smart Sales. Easy Payments. Better Business. A complete Point of Sale, inventory, expense, and customer debt management system for retailers and small businesses.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
